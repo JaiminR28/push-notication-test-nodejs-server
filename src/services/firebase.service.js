@@ -20,33 +20,54 @@ let initialized = false;
 let messaging = null;
 
 /**
+ * Load and parse the service account credentials.
+ *
+ * Two sources, in priority order:
+ *   1. FIREBASE_SERVICE_ACCOUNT_JSON — the full JSON as a string (preferred on
+ *      hosts like Render where you can't ship a file).
+ *   2. The service account file at serviceAccountPath (local development).
+ *
+ * @returns {{ account: object, source: string }}
+ * @throws {Error} If no source is configured, or the JSON is invalid.
+ */
+function loadServiceAccount() {
+  const inlineJson = config.firebase.serviceAccountJson;
+  if (inlineJson) {
+    try {
+      return { account: JSON.parse(inlineJson), source: 'FIREBASE_SERVICE_ACCOUNT_JSON' };
+    } catch (err) {
+      throw new Error(`FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON: ${err.message}`);
+    }
+  }
+
+  const credPath = config.firebase.serviceAccountPath;
+  if (!fs.existsSync(credPath)) {
+    throw new Error(
+      `Firebase service account not found. Set FIREBASE_SERVICE_ACCOUNT_JSON ` +
+        `(the full JSON, e.g. on Render) or place the file at "${credPath}". ` +
+        'Download it from Firebase Console > Project Settings > Service Accounts.'
+    );
+  }
+  try {
+    return { account: JSON.parse(fs.readFileSync(credPath, 'utf-8')), source: credPath };
+  } catch (err) {
+    throw new Error(`Firebase service account at "${credPath}" is not valid JSON: ${err.message}`);
+  }
+}
+
+/**
  * Initialize the Firebase Admin SDK from the service account JSON.
  * Idempotent: safe to call more than once.
- * @throws {Error} If the credentials file is missing or invalid.
+ * @throws {Error} If the credentials are missing or invalid.
  */
 function initFirebase() {
   if (initialized) return;
 
-  const credPath = config.firebase.serviceAccountPath;
-
-  if (!fs.existsSync(credPath)) {
-    throw new Error(
-      `Firebase service account not found at "${credPath}". ` +
-        'Download it from Firebase Console > Project Settings > Service Accounts ' +
-        'and set FIREBASE_SERVICE_ACCOUNT_PATH in your .env.'
-    );
-  }
-
-  let serviceAccount;
-  try {
-    serviceAccount = JSON.parse(fs.readFileSync(credPath, 'utf-8'));
-  } catch (err) {
-    throw new Error(`Firebase service account at "${credPath}" is not valid JSON: ${err.message}`);
-  }
+  const { account: serviceAccount, source } = loadServiceAccount();
 
   if (!serviceAccount.project_id || !serviceAccount.private_key || !serviceAccount.client_email) {
     throw new Error(
-      `Firebase service account at "${credPath}" is missing required fields ` +
+      `Firebase service account (from ${source}) is missing required fields ` +
         '(project_id / private_key / client_email).'
     );
   }

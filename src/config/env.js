@@ -24,10 +24,21 @@ const config = {
 
   firebase: {
     // Absolute path to the service account JSON, resolved from project root.
+    // Used for local development.
     serviceAccountPath: path.resolve(
       PROJECT_ROOT,
       process.env.FIREBASE_SERVICE_ACCOUNT_PATH || 'firebase/service-account.json'
     ),
+    // The full service account JSON as a string. Preferred on hosts where you
+    // can't ship a file (e.g. Render): set FIREBASE_SERVICE_ACCOUNT_JSON to the
+    // entire JSON on one line. When present, it wins over serviceAccountPath.
+    serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON || null,
+  },
+
+  mongo: {
+    // When set, the app stores data in MongoDB instead of local JSON files.
+    uri: process.env.MONGODB_URI || null,
+    dbName: process.env.MONGODB_DB || null,
   },
 };
 

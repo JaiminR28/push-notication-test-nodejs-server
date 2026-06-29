@@ -12,7 +12,7 @@
  * @param {object} [options]
  * @param {string} [options.idField='id']  Name of the identity field.
  */
-const store = require('../database/json-store');
+const store = require('../database');
 
 function createBaseRepository(collection, { idField = 'id' } = {}) {
   /** @returns {Promise<Array<object>>} All records. */
