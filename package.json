@@ -1,0 +1,32 @@
+{
+  "name": "lev8-notification-server",
+  "version": "1.0.0",
+  "description": "LEV8 Notification Simulator backend — production-style Node.js/Express service that builds and sends FCM push notifications, backed by JSON files for easy future migration to .NET/SQL Server.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "keywords": [
+    "fcm",
+    "firebase",
+    "notifications",
+    "express",
+    "lev8"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "firebase-admin": "^12.3.1",
+    "morgan": "^1.10.0",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}
