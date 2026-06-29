@@ -101,7 +101,9 @@ function toAppError(err) {
 /**
  * Send a notification to a single device token.
  * @param {string} token  FCM registration token.
- * @param {{ notification: { title: string, body: string }, data?: object }} payload
+ * @param {{ notification: { title: string, body: string }, data?: object, android?: object, apns?: object }} payload
+ *        Optional `android` / `apns` blocks (built by notification-builder) are
+ *        spread straight into the FCM message and drive per-platform display.
  * @returns {Promise<string>} The Firebase message id.
  */
 async function sendToToken(token, payload) {
@@ -136,7 +138,9 @@ async function sendMulticastOnce(tokens, payload) {
  * Send the same notification to many device tokens, retrying only tokens that
  * failed with a transient error (with linear backoff).
  * @param {string[]} tokens
- * @param {{ notification: { title: string, body: string }, data?: object }} payload
+ * @param {{ notification: { title: string, body: string }, data?: object, android?: object, apns?: object }} payload
+ *        Optional `android` / `apns` blocks (built by notification-builder) are
+ *        spread straight into the FCM message and drive per-platform display.
  * @param {{ maxRetries?: number }} [options]
  * @returns {Promise<{
  *   successCount: number,

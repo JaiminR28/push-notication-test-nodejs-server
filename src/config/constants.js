@@ -21,20 +21,51 @@ const PLATFORMS = {
   WEB: 'web',
 };
 
-// LEV8 issue types (as found in real entry objects) → notification title.
-// The builder (Phase 6) keys off `entry.issueType` against this map.
-const ISSUE_TYPE_TITLES = {
-  issue: '📝 New Issue',
-  incident: '🚨 New Incident',
-  hazard: '⚠️ New Hazard',
-  logOnly: '📋 New Log Entry',
+// Notification templates, keyed off the entry's `prefix` (clean: ISU/HAZ/LOG/INC).
+// This mirrors the mobile client's `createNotificationData` switch 1:1, so an
+// FCM push from the server renders identically to a locally-scheduled toast.
+//
+//   emoji         — leading glyph in the title
+//   label         — human type name in the title ("Issue", "Hazard", …)
+//   showDue       — include the "🗓️ Due: …" body line
+//   priorityLabel — null = omit priority; otherwise "Priority" / "Severity"
+//   showCreatedBy — include the "👤 created By: …" body line
+//   dataType      — value placed in data.type (drives the app's deep-link routing)
+const PREFIX_TEMPLATES = {
+  ISU: { emoji: '⚠️', label: 'Issue', showDue: true, priorityLabel: 'Priority', showCreatedBy: true, dataType: 'NEW_ISSUE' },
+  HAZ: { emoji: '🚧', label: 'Hazard', showDue: true, priorityLabel: 'Priority', showCreatedBy: true, dataType: 'NEW_HAZARD' },
+  INC: { emoji: '🚨', label: 'Incident', showDue: true, priorityLabel: 'Severity', showCreatedBy: true, dataType: 'NEW_INCIDENT' },
+  LOG: { emoji: '📝', label: 'Log', showDue: false, priorityLabel: null, showCreatedBy: false, dataType: 'NEW_LOG' },
 };
 
-// Used when an entry has an unknown / missing issueType.
+// Used when an entry has an unknown / missing prefix.
+const DEFAULT_TEMPLATE = {
+  emoji: '🔔',
+  label: 'Entry',
+  showDue: false,
+  priorityLabel: null,
+  showCreatedBy: false,
+  dataType: 'NEW_ENTRY',
+};
+
+// Used when an entry has an unknown / missing prefix.
 const DEFAULT_NOTIFICATION_TITLE = '🔔 New Entry';
 
 // Default mobile screen the notification deep-links into.
 const DEFAULT_DEEP_LINK_SCREEN = 'IssueDetails';
+
+// Per-platform delivery configuration (FCM equivalents of the client's
+// `Platform.select`). Sound/channel names must also exist in the mobile app.
+const ANDROID_CHANNEL_ID = 'default';
+const ANDROID_SOUND = 'custom2.wav'; // res/raw/custom-1.wav (no extension on Android)
+const IOS_SOUND = 'custom2.wav'; // bundled in the iOS app
+const NOTIFICATION_ACCENT_COLOR = '#E11D48'; // small-icon tint on Android
+
+// Characters to keep from the (stripped) description in the body. Client used 40.
+const BODY_TRUNCATE_LEN = 40;
+
+// Entry field used as the notification image (Android BigPicture / iOS attachment).
+const IMAGE_SOURCE_FIELD = 'customerLogo';
 
 // Notification history status values.
 const NOTIFICATION_STATUS = {
@@ -45,8 +76,15 @@ const NOTIFICATION_STATUS = {
 module.exports = {
   COLLECTIONS,
   PLATFORMS,
-  ISSUE_TYPE_TITLES,
+  PREFIX_TEMPLATES,
+  DEFAULT_TEMPLATE,
   DEFAULT_NOTIFICATION_TITLE,
   DEFAULT_DEEP_LINK_SCREEN,
+  ANDROID_CHANNEL_ID,
+  ANDROID_SOUND,
+  IOS_SOUND,
+  NOTIFICATION_ACCENT_COLOR,
+  BODY_TRUNCATE_LEN,
+  IMAGE_SOURCE_FIELD,
   NOTIFICATION_STATUS,
 };

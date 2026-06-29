@@ -9,17 +9,32 @@
  * a payload.
  *
  * Output shape (consumed by firebase.service):
- *   { notification: { title, body }, data: { ...string values } }
+ *   {
+ *     notification: { title, body },
+ *     data: { ...string values },
+ *     android: { priority, notification: { channelId, sound, ... } },
+ *     apns:    { payload: { aps: { alert, sound, ... } }, fcmOptions: { imageUrl } },
+ *   }
+ *
+ * The `android` / `apns` blocks are the server-side equivalent of the mobile
+ * client's `Platform.select`, so an FCM push renders like a local toast.
  *
  * Note: FCM requires every value in `data` to be a string.
  */
 
 const {
-  ISSUE_TYPE_TITLES,
-  DEFAULT_NOTIFICATION_TITLE,
+  PREFIX_TEMPLATES,
+  DEFAULT_TEMPLATE,
   DEFAULT_DEEP_LINK_SCREEN,
+  ANDROID_CHANNEL_ID,
+  ANDROID_SOUND,
+  IOS_SOUND,
+  NOTIFICATION_ACCENT_COLOR,
+  BODY_TRUNCATE_LEN,
+  IMAGE_SOURCE_FIELD,
 } = require('../config/constants');
 const { stripHtml, truncate } = require('../utils/html');
+const { formatDueDate, formatShortDate } = require('../utils/date');
 
 /**
  * Coerce every value of an object to a string (FCM data requirement).
@@ -37,61 +52,155 @@ function toStringData(obj = {}) {
 }
 
 /**
- * Map an entry's issueType to a notification title.
- * @param {string} issueType
- * @returns {string}
+ * Resolve the template for an entry from its `prefix` (ISU/HAZ/LOG/INC),
+ * falling back to a generic default for unknown/missing prefixes.
+ * @param {object} entry
+ * @returns {typeof DEFAULT_TEMPLATE}
  */
-function titleForIssueType(issueType) {
-  return ISSUE_TYPE_TITLES[issueType] || DEFAULT_NOTIFICATION_TITLE;
+function templateForEntry(entry) {
+  return PREFIX_TEMPLATES[entry.prefix] || DEFAULT_TEMPLATE;
+}
+
+/** True when a string looks like an http(s) URL usable as a notification image. */
+function isImageUrl(value) {
+  return typeof value === 'string' && /^https?:\/\//i.test(value.trim());
 }
 
 /**
- * Derive a human-readable body from an entry: prefer the title, fall back to a
- * stripped/truncated description, then the issue number.
+ * Build the multi-line notification body, mirroring the client's per-type
+ * layout. Empty lines are skipped so a blank description leaves no gaps.
  * @param {object} entry
+ * @param {typeof DEFAULT_TEMPLATE} template
  * @returns {string}
  */
-function bodyForEntry(entry) {
-  const title = (entry.title || '').trim();
-  const description = truncate(stripHtml(entry.description), 150);
-  const base = title || description || entry.issueNumber || 'New entry';
-  // Prefix with the issue number for quick context when available.
-  return entry.issueNumber ? `${entry.issueNumber}: ${base}` : base;
+function buildRichBody(entry, template) {
+  const desc = truncate(stripHtml(entry.description), BODY_TRUNCATE_LEN);
+  const lines = [desc || entry.issueNumber || 'New entry'];
+
+  if (template.showDue) {
+    const due = formatDueDate(entry.dueDateTime);
+    if (due) lines.push(`🗓️ Due: ${due}`);
+  }
+
+  if (template.priorityLabel && entry.priority) {
+    lines.push(`⚡️ ${template.priorityLabel}: ${entry.priority}`);
+  }
+
+  if (template.showCreatedBy) {
+    const creator = entry.createdByName || entry.createdBy;
+    if (creator) lines.push(`👤 created By: ${creator}`);
+  }
+
+  lines.push('read more >>');
+  return lines.join('\n');
+}
+
+/**
+ * Build the compact iOS subtitle line, e.g. "Due Jul 02 · High".
+ * Returns '' when there's nothing meaningful to show.
+ * @param {object} entry
+ * @param {typeof DEFAULT_TEMPLATE} template
+ * @returns {string}
+ */
+function buildSubtitle(entry, template) {
+  const parts = [];
+  if (template.showDue) {
+    const due = formatShortDate(entry.dueDateTime);
+    if (due) parts.push(`Due ${due}`);
+  }
+  if (template.priorityLabel && entry.priority) parts.push(entry.priority);
+  return parts.join(' · ');
+}
+
+/**
+ * Assemble the Android delivery block (channel, custom sound, accent color,
+ * high priority, optional BigPicture image).
+ * @param {string|undefined} imageUrl
+ * @returns {object}
+ */
+function buildAndroidConfig(imageUrl) {
+  const notification = {
+    channelId: ANDROID_CHANNEL_ID,
+    sound: ANDROID_SOUND,
+    color: NOTIFICATION_ACCENT_COLOR,
+    notificationPriority: 'PRIORITY_HIGH',
+    visibility: 'PUBLIC',
+  };
+  // A body with newlines expands as BigText automatically; an image upgrades
+  // it to BigPicture.
+  if (imageUrl) notification.image = imageUrl;
+  return { priority: 'high', notification };
+}
+
+/**
+ * Assemble the APNS delivery block. The subtitle requires the `alert` object
+ * form; `mutable-content` lets a Notification Service Extension attach the image.
+ * @param {{ title: string, subtitle?: string, body: string }} alert
+ * @param {string|undefined} imageUrl
+ * @returns {object}
+ */
+function buildApnsConfig(alert, imageUrl) {
+  const aps = {
+    alert: { title: alert.title, body: alert.body },
+    sound: IOS_SOUND,
+    'mutable-content': 1,
+    'interruption-level': 'active',
+  };
+  if (alert.subtitle) aps.alert.subtitle = alert.subtitle;
+  const apns = { payload: { aps } };
+  if (imageUrl) apns.fcmOptions = { imageUrl };
+  return apns;
 }
 
 /**
  * Build a full FCM payload from an entry object.
  * @param {object} entry  One entry from entries.json.
- * @returns {{ notification: { title: string, body: string }, data: Record<string,string> }}
+ * @returns {object} FCM message: { notification, data, android, apns }.
  */
 function buildFromEntry(entry) {
-  const title = titleForIssueType(entry.issueType);
-  const body = bodyForEntry(entry);
+  const template = templateForEntry(entry);
+  const title = `${template.emoji} ${template.label} • ${entry.title || ''}`.trim();
+  const body = buildRichBody(entry, template);
+  const subtitle = buildSubtitle(entry, template);
+  const imageUrl = isImageUrl(entry[IMAGE_SOURCE_FIELD]) ? entry[IMAGE_SOURCE_FIELD].trim() : undefined;
 
   // Deep-link data: tells the mobile app where to navigate.
   const data = toStringData({
+    type: template.dataType,
     entryId: entry.id,
-    issueType: entry.issueType,
+    prefix: entry.prefix,
     issueNumber: entry.issueNumber,
     priority: entry.priority,
     status: entry.status,
     screen: DEFAULT_DEEP_LINK_SCREEN,
   });
 
-  return { notification: { title, body }, data };
+  return {
+    notification: { title, body },
+    data,
+    android: buildAndroidConfig(imageUrl),
+    apns: buildApnsConfig({ title, subtitle, body }, imageUrl),
+  };
 }
 
 /**
- * Build a full FCM payload from custom input.
+ * Build a full FCM payload from custom input. Custom/broadcast sends get the
+ * same per-platform delivery treatment (channel + sounds) as entry sends. An
+ * optional `data.imageUrl` attaches an image; everything else is caller-defined.
  * @param {{ title: string, body: string, data?: object }} input
- * @returns {{ notification: { title: string, body: string }, data: Record<string,string> }}
+ * @returns {object} FCM message: { notification, data, android, apns }.
  */
 function buildCustom({ title, body, data = {} }) {
   // Default the deep-link screen if the caller didn't provide one.
-  const mergedData = { screen: DEFAULT_DEEP_LINK_SCREEN, ...data };
+  const { imageUrl: rawImage, subtitle, ...rest } = data;
+  const imageUrl = isImageUrl(rawImage) ? rawImage.trim() : undefined;
+  const mergedData = { screen: DEFAULT_DEEP_LINK_SCREEN, ...rest };
+
   return {
     notification: { title, body },
     data: toStringData(mergedData),
+    android: buildAndroidConfig(imageUrl),
+    apns: buildApnsConfig({ title, subtitle, body }, imageUrl),
   };
 }
 
@@ -99,6 +208,7 @@ module.exports = {
   buildFromEntry,
   buildCustom,
   // exported for reuse/testing
-  titleForIssueType,
+  templateForEntry,
+  buildRichBody,
   toStringData,
 };
