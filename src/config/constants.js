@@ -7,6 +7,8 @@
  * stays consistent across the builder, services, and controllers.
  */
 
+const config = require('./env');
+
 // JSON "collections" (file names without extension) used by the repositories.
 const COLLECTIONS = {
   DEVICES: 'devices',
@@ -56,9 +58,19 @@ const DEFAULT_DEEP_LINK_SCREEN = 'IssueDetails';
 
 // Per-platform delivery configuration (FCM equivalents of the client's
 // `Platform.select`). Sound/channel names must also exist in the mobile app.
-const ANDROID_CHANNEL_ID = 'default';
-const ANDROID_SOUND = 'custom2.wav'; // res/raw/custom-1.wav (no extension on Android)
-const IOS_SOUND = 'custom2.wav'; // bundled in the iOS app
+//
+// These are env-overridable (see config/env.js → notifications) so the channel
+// id and sounds can be coordinated with the mobile app without a code change.
+//
+// On Android 8+ the sound is owned by the CHANNEL, not the payload — a channel's
+// sound is locked at creation and can't be changed afterwards. The versioned id
+// (vs. the old 'default' channel that already exists with the system sound)
+// forces Android to create the channel with our custom sound; bump the suffix
+// (ANDROID_CHANNEL_ID=…_v2) whenever the sound changes. The mobile app MUST
+// register this exact channel id with the matching sound.
+const ANDROID_CHANNEL_ID = config.notifications.androidChannelId;
+const ANDROID_SOUND = config.notifications.androidSound; // bare res/raw name on Android (no extension)
+const IOS_SOUND = config.notifications.iosSound; // bundled filename on iOS (with extension)
 const NOTIFICATION_ACCENT_COLOR = '#E11D48'; // small-icon tint on Android
 
 // Characters to keep from the (stripped) description in the body. Client used 40.

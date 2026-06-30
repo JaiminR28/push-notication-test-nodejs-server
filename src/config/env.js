@@ -40,6 +40,18 @@ const config = {
     uri: process.env.MONGODB_URI || null,
     dbName: process.env.MONGODB_DB || null,
   },
+
+  notifications: {
+    // Per-platform delivery tuning. These must stay in sync with the mobile app:
+    //   - androidChannelId: the EXACT NotificationChannel id the app registers.
+    //     Bump it (…_v2) whenever the sound changes — a channel's sound is
+    //     locked at creation, so a new id forces Android to re-create it.
+    //   - androidSound: the bare res/raw resource name on Android (NO extension).
+    //   - iosSound: the bundled filename on iOS (WITH extension).
+    androidChannelId: process.env.ANDROID_CHANNEL_ID || 'lev8_custom_sound_v1',
+    androidSound: process.env.ANDROID_SOUND || 'custom2',
+    iosSound: process.env.IOS_SOUND || 'custom2.wav',
+  },
 };
 
 config.isDevelopment = config.nodeEnv === 'development';
