@@ -31,6 +31,7 @@ const {
   IOS_SOUND,
   NOTIFICATION_ACCENT_COLOR,
   BODY_TRUNCATE_LEN,
+  SUBTITLE_TRUNCATE_LEN,
   IMAGE_SOURCE_FIELD,
 } = require('../config/constants');
 const { stripHtml, truncate } = require('../utils/html');
@@ -96,13 +97,18 @@ function buildRichBody(entry, template) {
 }
 
 /**
- * Build the compact iOS subtitle line, e.g. "Due Jul 02 · High".
+ * Build the compact iOS subtitle line. Prefers a short snippet of the entry's
+ * description (ending with an ellipsis when truncated); falls back to the
+ * "Due Jul 02 · High" metadata line when there's no description.
  * Returns '' when there's nothing meaningful to show.
  * @param {object} entry
  * @param {typeof DEFAULT_TEMPLATE} template
  * @returns {string}
  */
 function buildSubtitle(entry, template) {
+  const desc = stripHtml(entry.description);
+  if (desc) return truncate(desc, SUBTITLE_TRUNCATE_LEN);
+
   const parts = [];
   if (template.showDue) {
     const due = formatShortDate(entry.dueDateTime);

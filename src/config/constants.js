@@ -76,6 +76,9 @@ const NOTIFICATION_ACCENT_COLOR = '#E11D48'; // small-icon tint on Android
 // Characters to keep from the (stripped) description in the body. Client used 40.
 const BODY_TRUNCATE_LEN = 40;
 
+// Characters to keep from the (stripped) description in the iOS subtitle snippet.
+const SUBTITLE_TRUNCATE_LEN = 40;
+
 // Entry field used as the notification image (Android BigPicture / iOS attachment).
 const IMAGE_SOURCE_FIELD = 'customerLogo';
 
@@ -97,6 +100,7 @@ module.exports = {
   IOS_SOUND,
   NOTIFICATION_ACCENT_COLOR,
   BODY_TRUNCATE_LEN,
+  SUBTITLE_TRUNCATE_LEN,
   IMAGE_SOURCE_FIELD,
   NOTIFICATION_STATUS,
 };
