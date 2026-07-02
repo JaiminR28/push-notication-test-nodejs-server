@@ -31,11 +31,10 @@ const {
   IOS_SOUND,
   NOTIFICATION_ACCENT_COLOR,
   BODY_TRUNCATE_LEN,
-  SUBTITLE_TRUNCATE_LEN,
   IMAGE_SOURCE_FIELD,
 } = require('../config/constants');
 const { stripHtml, truncate } = require('../utils/html');
-const { formatDueDate, formatShortDate } = require('../utils/date');
+const { formatDueDate } = require('../utils/date');
 
 /**
  * Coerce every value of an object to a string (FCM data requirement).
@@ -97,28 +96,6 @@ function buildRichBody(entry, template) {
 }
 
 /**
- * Build the compact iOS subtitle line. Prefers a short snippet of the entry's
- * description (ending with an ellipsis when truncated); falls back to the
- * "Due Jul 02 · High" metadata line when there's no description.
- * Returns '' when there's nothing meaningful to show.
- * @param {object} entry
- * @param {typeof DEFAULT_TEMPLATE} template
- * @returns {string}
- */
-function buildSubtitle(entry, template) {
-  const desc = stripHtml(entry.description);
-  if (desc) return truncate(desc, SUBTITLE_TRUNCATE_LEN);
-
-  const parts = [];
-  if (template.showDue) {
-    const due = formatShortDate(entry.dueDateTime);
-    if (due) parts.push(`Due ${due}`);
-  }
-  if (template.priorityLabel && entry.priority) parts.push(entry.priority);
-  return parts.join(' · ');
-}
-
-/**
  * Assemble the Android delivery block (channel, custom sound, accent color,
  * high priority, optional BigPicture image).
  * @param {string|undefined} imageUrl
@@ -167,7 +144,6 @@ function buildFromEntry(entry) {
   const template = templateForEntry(entry);
   const title = `${template.emoji} ${template.label} • ${entry.title || ''}`.trim();
   const body = buildRichBody(entry, template);
-  const subtitle = buildSubtitle(entry, template);
   const imageUrl = isImageUrl(entry[IMAGE_SOURCE_FIELD]) ? entry[IMAGE_SOURCE_FIELD].trim() : undefined;
 
   // Deep-link data: tells the mobile app where to navigate.
@@ -185,7 +161,7 @@ function buildFromEntry(entry) {
     notification: { title, body },
     data,
     android: buildAndroidConfig(imageUrl),
-    apns: buildApnsConfig({ title, subtitle, body }, imageUrl),
+    apns: buildApnsConfig({ title, body }, imageUrl),
   };
 }
 
