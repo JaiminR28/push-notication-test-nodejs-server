@@ -26,6 +26,9 @@ const {
   PREFIX_TEMPLATES,
   DEFAULT_TEMPLATE,
   DEFAULT_DEEP_LINK_SCREEN,
+  NOTIFICATION_EVENT_TYPE,
+  DEFAULT_CUSTOMER_ID,
+  DEFAULT_EVENT_ID,
   ANDROID_CHANNEL_ID,
   ANDROID_SOUND,
   IOS_SOUND,
@@ -146,15 +149,13 @@ function buildFromEntry(entry) {
   const body = buildRichBody(entry, template);
   const imageUrl = isImageUrl(entry[IMAGE_SOURCE_FIELD]) ? entry[IMAGE_SOURCE_FIELD].trim() : undefined;
 
-  // Deep-link data: tells the mobile app where to navigate.
+  // Deep-link data: mirrors the production app's payload shape 1:1 so tapping a
+  // server-sent push routes exactly like a prod push. All values are strings.
   const data = toStringData({
-    type: template.dataType,
-    entryId: entry.id,
-    prefix: entry.prefix,
-    issueNumber: entry.issueNumber,
-    priority: entry.priority,
-    status: entry.status,
-    screen: DEFAULT_DEEP_LINK_SCREEN,
+    customerId: entry.customerId ?? DEFAULT_CUSTOMER_ID,
+    eventId: entry.eventId ?? DEFAULT_EVENT_ID,
+    issueId: entry.id,
+    type: NOTIFICATION_EVENT_TYPE,
   });
 
   return {

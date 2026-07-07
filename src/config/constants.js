@@ -32,12 +32,11 @@ const PLATFORMS = {
 //   showDue       — include the "🗓️ Due: …" body line
 //   priorityLabel — null = omit priority; otherwise "Priority" / "Severity"
 //   showCreatedBy — include the "👤 created By: …" body line
-//   dataType      — value placed in data.type (drives the app's deep-link routing)
 const PREFIX_TEMPLATES = {
-  ISU: { emoji: '⚠️', label: 'Issue', showDue: true, priorityLabel: 'Priority', showCreatedBy: true, dataType: 'NEW_ISSUE' },
-  HAZ: { emoji: '🚧', label: 'Hazard', showDue: true, priorityLabel: 'Priority', showCreatedBy: true, dataType: 'NEW_HAZARD' },
-  INC: { emoji: '🚨', label: 'Incident', showDue: true, priorityLabel: 'Severity', showCreatedBy: true, dataType: 'NEW_INCIDENT' },
-  LOG: { emoji: '📝', label: 'Log', showDue: false, priorityLabel: null, showCreatedBy: false, dataType: 'NEW_LOG' },
+  ISU: { emoji: '⚠️', label: 'Issue', showDue: true, priorityLabel: 'Priority', showCreatedBy: true },
+  HAZ: { emoji: '🚧', label: 'Hazard', showDue: true, priorityLabel: 'Priority', showCreatedBy: true },
+  INC: { emoji: '🚨', label: 'Incident', showDue: true, priorityLabel: 'Severity', showCreatedBy: true },
+  LOG: { emoji: '📝', label: 'Log', showDue: false, priorityLabel: null, showCreatedBy: false },
 };
 
 // Used when an entry has an unknown / missing prefix.
@@ -47,7 +46,6 @@ const DEFAULT_TEMPLATE = {
   showDue: false,
   priorityLabel: null,
   showCreatedBy: false,
-  dataType: 'NEW_ENTRY',
 };
 
 // Used when an entry has an unknown / missing prefix.
@@ -55,6 +53,16 @@ const DEFAULT_NOTIFICATION_TITLE = '🔔 New Entry';
 
 // Default mobile screen the notification deep-links into.
 const DEFAULT_DEEP_LINK_SCREEN = 'IssueDetails';
+
+// FCM `data` payload for entry sends, matching the production app's shape:
+//   { customerId, eventId, issueId, type }
+// The server only sends "new entry" pushes, so `type` is always 'issueCreated'
+// (prod also uses 'issueComment' / 'issueAttachment', which this server never
+// emits). customerId/eventId come from the entry, falling back to these when
+// absent.
+const NOTIFICATION_EVENT_TYPE = 'issueCreated';
+const DEFAULT_CUSTOMER_ID = '65';
+const DEFAULT_EVENT_ID = '0';
 
 // Per-platform delivery configuration (FCM equivalents of the client's
 // `Platform.select`). Sound/channel names must also exist in the mobile app.
@@ -92,6 +100,9 @@ module.exports = {
   DEFAULT_TEMPLATE,
   DEFAULT_NOTIFICATION_TITLE,
   DEFAULT_DEEP_LINK_SCREEN,
+  NOTIFICATION_EVENT_TYPE,
+  DEFAULT_CUSTOMER_ID,
+  DEFAULT_EVENT_ID,
   ANDROID_CHANNEL_ID,
   ANDROID_SOUND,
   IOS_SOUND,
