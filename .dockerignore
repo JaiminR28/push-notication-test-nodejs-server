@@ -1,0 +1,13 @@
+node_modules
+
+
+database/devices.json
+database/notifications.json
+
+.env
+
+firebase/
+
+docs/
+
+*.md
