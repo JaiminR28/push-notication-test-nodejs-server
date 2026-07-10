@@ -1,5 +1,5 @@
 FROM node:22-slim
-WORKDIR /src
+WORKDIR /app
 
 # Deps first — this layer only rebuilds when package files change
 COPY package*.json ./
@@ -7,8 +7,8 @@ RUN npm ci --omit=dev
 
 
 # Then source — editing code only busts these layers, not the install above
-COPY /src ./src
-COPY /database/entries.json ./database/entries.json
+COPY src ./src
+COPY database/entries.json ./database/entries.json
 
 
 # Drop root privileges (the node image ships a non-root 'node' user)
